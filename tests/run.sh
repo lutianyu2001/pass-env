@@ -184,6 +184,37 @@ mkdir -p "$escdir" && printf 'Z\n' >"$escdir/.env.pass"
 lacks "escape sequences in a directory name are not echoed" "$esc" \
     "$(cd "$escdir" && clean BASH_ENV="$HB" bash -c true 2>&1)"
 
+# --- a directory that has been deleted: $PWD may be ".", unset or stale there, and the searches upward still end
+# within SECONDS COMMAND ...: the command's output, or "still running" (and the command killed) after SECONDS
+within() {
+    limit=$1; shift
+    "$@" >"$T/within" 2>/dev/null </dev/null & pid=$!
+    n=0
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ $n -ge $((limit * 10)) ]; then kill -9 "$pid"; wait "$pid" 2>/dev/null; echo "still running"; return; fi
+        sleep 0.1; n=$((n + 1))
+    done
+    cat "$T/within"
+}
+gone() { mkdir -p "$T/gone/dir" && cd "$T/gone/dir" && rmdir "$T/gone/dir"; }      # enters a directory and deletes it
+RELATIVE='PWD=.; _pass_env_hook; echo "went on X=${X-unset}"'
+expect "bash starts in a deleted directory" "started" \
+    "$(gone; within 10 clean BASH_ENV="$HB" bash -c 'echo started')"
+expect "bash: a \$PWD without a slash ends the search" "went on X=unset" \
+    "$(cd "$T/none" && within 10 clean BASH_ENV="$HB" bash -c "$RELATIVE")"
+if [ -n "$ZSH" ]; then
+    expect "zsh starts in a deleted directory" "started" \
+        "$(gone; within 10 clean ZDOTDIR="$T/zdot" "$ZSH" -c 'echo started')"
+    expect "zsh: a \$PWD without a slash ends the search" "went on X=unset" \
+        "$(cd "$T/none" && within 10 clean ZDOTDIR="$T/zdot" "$ZSH" -c "$RELATIVE")"
+fi
+if [ -n "$FISH" ]; then
+    expect "fish starts in a deleted directory" "started" \
+        "$(gone; within 10 clean XDG_CONFIG_HOME="$T/fishconf" "$FISH" -c 'echo started')"
+fi
+expect "export in a deleted directory" "status 0" "$(gone; within 10 clean sh -c '"$1" export; echo "status $?"' - "$P")"
+contains "status in a deleted directory" "applies here: no .env.pass" "$(gone; within 10 clean "$P" status)"
+
 # --- a name mapped twice
 cd "$T/dup"
 expect "a name mapped twice keeps its first line" "one" "$(clean BASH_ENV="$HB" bash -c 'echo "$X"' 2>/dev/null)"

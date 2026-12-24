@@ -8,7 +8,8 @@
 #                Programs the command starts inherit the variables, not the hook.
 #
 # Where no .env.pass is found and none was loaded, the check runs no program. The check keeps $? as it was, and turns
-# off xtrace and verbose while it runs, so that `set -x` never prints a value.
+# off xtrace and verbose while it runs, so that `set -x` never prints a value. In a directory that has been deleted,
+# $PWD may not start with "/": no .env.pass applies there.
 
 _PASS_ENV_CMD=${BASH_SOURCE[0]%/*}/../../bin/pass-env
 [[ -x $_PASS_ENV_CMD ]] || _PASS_ENV_CMD=$(command -v pass-env) || _PASS_ENV_CMD=pass-env
@@ -16,8 +17,8 @@ _PASS_ENV_CMD=${BASH_SOURCE[0]%/*}/../../bin/pass-env
 _pass_env_hook() {
     local ret=$? d=$PWD s flags=$-
     if [[ -z ${_PASS_ENV_STAMP-} ]]; then
-        while [[ -n $d && $d != / ]] && ! [[ -f $d/.env.pass && -O $d/.env.pass ]]; do d=${d%/*}; done
-        [[ -n $d && $d != / ]] || return $ret
+        while [[ $d == /?* ]] && ! [[ -f $d/.env.pass && -O $d/.env.pass ]]; do d=${d%/*}; done
+        [[ $d == /?* ]] || return $ret
     fi
     set +xv
     if s=$("$_PASS_ENV_CMD" export); then eval "$s" || true; fi

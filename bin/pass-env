@@ -122,11 +122,15 @@ mine() {
     ls -ldn -- "$1" 2>/dev/null | { read -r _mode _links owner _rest && [ "$owner" = "$my_uid" ]; }
 }
 
+# below_root PATH: whether PATH is an absolute path other than /. The searches upward go on while it is: in a directory
+# that has been deleted, $PWD may be unset or not start with "/", and cutting it at its last "/" never shortens it.
+below_root() { case $1 in /?*) ;; *) return 1 ;; esac; }
+
 # find_file: the nearest .env.pass of the user's own from $PWD upward, / excluded. One that is not the user's is
 # passed over silently (a warning would come at every prompt); `status` names it.
 find_file() {
-    d=$PWD
-    while [ -n "$d" ] && [ "$d" != / ]; do
+    d=${PWD-}
+    while below_root "$d"; do
         if [ -f "$d/.env.pass" ] && mine "$d/.env.pass"; then printf '%s' "$d/.env.pass"; return 0; fi
         d=${d%/*}
     done
@@ -457,8 +461,8 @@ cmd_status() {
     else
         echo "applies here: no .env.pass here or above it"
     fi
-    d=$PWD
-    while [ -n "$d" ] && [ "$d" != / ]; do
+    d=${PWD-}
+    while below_root "$d"; do
         if [ -f "$d/.env.pass" ] && ! mine "$d/.env.pass"; then echo "ignored, not yours: $d/.env.pass"; fi
         d=${d%/*}
     done
