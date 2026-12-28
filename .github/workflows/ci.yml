@@ -1,6 +1,6 @@
 # CI: shellcheck, the tests on Linux (with mawk, gawk and BusyBox awk) and on macOS, each with bash, zsh and fish, and
-# the conda package as pixi global installs it. Runs on a push to main and on a pull request, and release.yml calls it
-# before a release. Every step runs what can be run by hand: tests/run.sh and packaging/conda/test-local.sh.
+# the conda package as `pixi global` installs it. Runs on a push to main and on a pull request, and `release.yml` calls
+# it before a release. Every step runs what can be run by hand: `tests/run.sh` and `packaging/conda/test-local.sh`.
 name: CI
 
 on:

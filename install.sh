@@ -1,12 +1,12 @@
 #!/bin/sh
-# Installs pass-env for the current user, with no root: the program into <PREFIX>/bin, the shell hooks into
-# <PREFIX>/share/pass-env. It changes no shell startup file; it prints the lines to add.
+# Installs pass-env for the current user, with no root: the program into `<PREFIX>/bin`, the shell hooks into
+# `<PREFIX>/share/pass-env`. It changes no shell startup file; it prints the lines to add.
 #
 #   ./install.sh [--prefix <PREFIX>]              install (PREFIX defaults to ~/.local)
 #   ./install.sh [--prefix <PREFIX>] --uninstall  remove exactly what install put there
 #
-# The installed program carries its version: the one PASS_ENV_VERSION gives (as the conda recipe does), or the one a
-# release archive already has, or what `git describe` says of this checkout, or "unknown".
+# The installed program carries its version: the one `PASS_ENV_VERSION` gives (as the conda recipe does), or the one a
+# release archive already has, or what `git describe` says of this checkout, or `unknown`.
 #
 # POSIX sh.
 set -eu
@@ -49,8 +49,8 @@ for f in $files; do
 done
 
 case :$PATH: in *:"$prefix/bin":*) ;; *) echo "Note: $prefix/bin is not on PATH; add it before the lines below." ;; esac
-# The hook lines name the files themselves, so they work before $prefix/bin is on PATH (on macOS, PATH is often
-# extended only after ~/.zshenv has run).
+# The hook lines name the files themselves, so they work before `$prefix/bin` is on `PATH` (on macOS, `PATH` is often
+# extended only after `~/.zshenv` has run).
 cat <<EOF
 
 To hook pass-env into your shells, add:

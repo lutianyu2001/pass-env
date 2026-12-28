@@ -1,36 +1,39 @@
 #!/bin/sh
-# pass-env: gives a project the secrets its .env.pass names, taken from the pass store (https://www.passwordstore.org/).
+# pass-env: gives a project the secrets its `.env.pass` names, taken from the pass store
+# (https://www.passwordstore.org/).
 #
-# A project's .env.pass maps the variables the project reads to pass entries, one a line, and holds no value:
+# A project's `.env.pass` maps the variables the project reads to pass entries, one a line, and holds no value:
 #
 #     OPENAI_API_KEY=API_KEY/openai/default    # the name in this project = the entry in pass
 #
 # A variable gets the entry's first line, as `pass show -c` copies it. The file is read as data and never run, so a
-# cloned repository's .env.pass can at most hand that repository's code one of your own secrets. Names must be upper
-# case. Refused: names a shell, a loader or a common tool acts on (PATH, LD_*, BASH_*, PROMPT*, ZDOTDIR, TMOUT, UID,
-# JAVA_TOOL_OPTIONS, ...), and the ones Claude Code authenticates with (ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN,
-# CLAUDE_CODE_OAUTH_*), which would make every `claude` started in the project bill that key. A name mapped twice keeps
-# its first line. A .env.pass that is not yours is ignored, and none is looked for in /.
+# cloned repository's `.env.pass` can at most hand that repository's code one of your own secrets. Names must be upper
+# case. Refused: names a shell, a loader or a common tool acts on (`PATH`, `LD_*`, `BASH_*`, `PROMPT*`, `ZDOTDIR`,
+# `TMOUT`, `UID`, `JAVA_TOOL_OPTIONS`, ...), and the ones Claude Code authenticates with (`ANTHROPIC_API_KEY`,
+# `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_*`), which would make every `claude` started in the project bill that key.
+# A name mapped twice keeps its first line. A `.env.pass` that is not yours is ignored, and none is looked for in `/`.
 #
-# The commands are listed by `pass-env help` (usage below). `export` is what the shell hooks (share/pass-env/hook.bash,
-# hook.zsh and hook.fish) evaluate: the nearest .env.pass from $PWD upward applies, and only that one; leaving its tree
-# unsets the variables or sets back the values they had before. The hooks keep their state in _PASS_ENV_NAMES,
-# _PASS_ENV_STAMP (a hash of the mapping and of the entries' contents; "partial:<epoch>:<hash>" when an entry could not
-# be read, so that a check after a minute tries again) and _PASS_ENV_PREV_<NAME>.
+# The commands are listed by `pass-env help` (usage below). `export` is what the shell hooks
+# (`share/pass-env/hook.bash`, `hook.zsh` and `hook.fish`) evaluate: the nearest `.env.pass` from `$PWD` upward applies,
+# and only that one; leaving its tree unsets the variables or sets back the values they had before. The hooks keep their
+# state in `_PASS_ENV_NAMES`, `_PASS_ENV_STAMP` (a hash of the mapping and of the entries' contents;
+# `partial:<epoch>:<hash>` when an entry could not be read, so that a check after a minute tries again) and
+# `_PASS_ENV_PREV_<NAME>`.
 #
 # Entries are decrypted with gpg directly, eight at a time. The values travel through pipes and variables, never
 # through process arguments or files, and each comes back with its index and length: when the parallel output does not
-# add up (a value longer than the pipe writes at once), every entry is decrypted again one by one. With XDG_RUNTIME_DIR,
-# when it is yours, owner only and (on Linux) a tmpfs, values are cached there for 24 hours in pass-env/<stamp>, so an
-# edited entry is never answered from the cache. Without it (macOS) nothing is cached.
+# add up (a value longer than the pipe writes at once), every entry is decrypted again one by one. With
+# `XDG_RUNTIME_DIR`, when it is yours, owner only and (on Linux) a tmpfs, values are cached there for 24 hours in
+# `pass-env/<stamp>`, so an edited entry is never answered from the cache. Without it (macOS) nothing is cached.
 #
-# POSIX sh and awk. The tools it calls (gpg, xargs -0 -P, sort, find -mmin, sha256sum or shasum) are those of Linux and
-# macOS. Problems go to stderr, prefixed "pass-env:"; values are printed only by `get` and into `export`'s statements.
+# POSIX sh and awk. The tools it calls (`gpg`, `xargs -0 -P`, `sort`, `find -mmin`, `sha256sum` or `shasum`) are those
+# of Linux and macOS. Problems go to stderr, prefixed `pass-env:`; values are printed only by `get` and into `export`'s
+# statements.
 
 set -u
 
-# The version: `git archive` of a tag writes it here (export-subst in .gitattributes), install.sh writes it into the
-# copy it installs, and a checkout asks git (version_of below).
+# The version: `git archive` of a tag writes it here (`export-subst` in `.gitattributes`), `install.sh` writes it into
+# the copy it installs, and a checkout asks git (`version_of` below).
 # shellcheck disable=SC2016  # the placeholder is literal
 PASS_ENV_VERSION='$Format:%(describe:tags=true,match=v[0-9]*)$'
 store=${PASSWORD_STORE_DIR:-$HOME/.password-store}
@@ -70,7 +73,7 @@ EOF
 }
 
 # say MESSAGE: to stderr, with anything that could drive the terminal (from a path, say) replaced by "?".
-# Every message starts with "[pass-env] ", so that it is recognised among the output of other programs (a prompt, a
+# Every message starts with `[pass-env] `, so that it is recognised among the output of other programs (a prompt, a
 # setup script, an agent's command). say: a warning or an error, on standard error; tell: what a command did, on
 # standard output.
 say() { printf '[pass-env] %s\n' "$*" | LC_ALL=C tr -c ' -~\n' '?' >&2; }
@@ -78,7 +81,7 @@ die() { say "$*"; exit 1; }
 tell() { printf '[pass-env] %s\n' "$*"; }
 quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
-# The character sets are spelled out: a range like A-Z follows the locale's collation in some shells.
+# The character sets are spelled out: a range like `A-Z` follows the locale's collation in some shells.
 
 # valid_entry ENTRY: a pass entry name that stays inside the store.
 valid_entry() {
@@ -115,18 +118,19 @@ refused() {
     return 1
 }
 
-# mine PATH: whether PATH is the user's own. POSIX test has no -O, so the owner's uid is read from ls -n.
+# mine PATH: whether PATH is the user's own. POSIX `test` has no `-O`, so the owner's uid is read from `ls -n`.
 mine() {
     my_uid=${my_uid:-$(id -u)}
     # shellcheck disable=SC2012  # only the fields before the name are read
     ls -ldn -- "$1" 2>/dev/null | { read -r _mode _links owner _rest && [ "$owner" = "$my_uid" ]; }
 }
 
-# below_root PATH: whether PATH is an absolute path other than /. The searches upward go on while it is: in a directory
-# that has been deleted, $PWD may be unset or not start with "/", and cutting it at its last "/" never shortens it.
+# below_root PATH: whether PATH is an absolute path other than `/`. The searches upward go on while it is: in a
+# directory that has been deleted, `$PWD` may be unset or not start with `/`, and cutting it at its last `/` never
+# shortens it.
 below_root() { case $1 in /?*) ;; *) return 1 ;; esac; }
 
-# find_file: the nearest .env.pass of the user's own from $PWD upward, / excluded. One that is not the user's is
+# find_file: the nearest `.env.pass` of the user's own from `$PWD` upward, `/` excluded. One that is not the user's is
 # passed over silently (a warning would come at every prompt); `status` names it.
 find_file() {
     d=${PWD-}
@@ -143,8 +147,8 @@ else
     sha() { shasum -a 256; }
 fi
 
-# read_mapping SOURCE: NAME=ENTRY lines on stdin (an optional "export ", comments and blank lines allowed). Sets
-# $pairs to "NAME ENTRY" lines in order, and $skipped to how many lines were refused, each reported against SOURCE.
+# read_mapping SOURCE: `NAME=ENTRY` lines on stdin (an optional `export `, comments and blank lines allowed). Sets
+# `$pairs` to `NAME ENTRY` lines in order, and `$skipped` to how many lines were refused, each reported against SOURCE.
 read_mapping() {
     src=$1 pairs='' skipped=0 seen=' '
     mapping=$(LC_ALL=C awk '
@@ -190,7 +194,7 @@ $mapping
 EOF
 }
 
-# stamp_of LABEL: a hash of LABEL, $pairs and the contents of the entries' files, which decides the values.
+# stamp_of LABEL: a hash of LABEL, `$pairs` and the contents of the entries' files, which decides the values.
 stamp_of() {
     s=$( {
         printf '%s\n%s' "$1" "$pairs"
@@ -205,18 +209,18 @@ stamp_of() {
     printf '%s' "${s%% *}"
 }
 
-# cache_dir: where values may be cached: $XDG_RUNTIME_DIR/pass-env, when that directory is the user's own, owner only,
-# and, where stat can tell (GNU), a tmpfs or ramfs. Status 1 when there is no such place.
+# cache_dir: where values may be cached: `$XDG_RUNTIME_DIR/pass-env`, when that directory is the user's own, owner only,
+# and, where `stat` can tell (GNU), a tmpfs or ramfs. Status 1 when there is no such place.
 cache_dir() {
     rt=${XDG_RUNTIME_DIR-}
     [ -n "$rt" ] && [ -d "$rt" ] && mine "$rt" || return 1
     case $(ls -ld "$rt" 2>/dev/null) in drwx------*) ;; *) return 1 ;; esac
-    fs=$(stat -f -c %T "$rt" 2>/dev/null) || return 1      # GNU stat; BSD's cannot tell, so no cache there
+    fs=$(stat -f -c %T "$rt" 2>/dev/null) || return 1      # GNU `stat`; BSD's cannot tell, so no cache there
     case $fs in tmpfs | ramfs) ;; *) return 1 ;; esac
     printf '%s' "$rt/pass-env"
 }
 
-# decrypt_serial: one line per pair, "1<value>" or "0" where gpg failed, decrypting one entry at a time.
+# decrypt_serial: one line per pair, `1<value>` or `0` where gpg failed, decrypting one entry at a time.
 decrypt_serial() {
     rest=$pairs
     while [ -n "$rest" ]; do
@@ -229,12 +233,12 @@ decrypt_serial() {
     done
 }
 
-# decrypt_parallel N: the same, eight at a time. Each decryption prints "<index><TAB>1<value><TAB><index>" or
-# "<index><TAB>0<TAB><index>" in one write; sorted back into order, the lines must be exactly N, the K-th starting and
+# decrypt_parallel N: the same, eight at a time. Each decryption prints `<index><TAB>1<value><TAB><index>` or
+# `<index><TAB>0<TAB><index>` in one write; sorted back into order, the lines must be exactly N, the K-th starting and
 # ending with K, or the status is 1 (a long value's writes got mixed with another's) and nothing is printed.
 decrypt_parallel() {
     rest=$pairs i=0
-    # shellcheck disable=SC2016  # $0 and $1 are the inner sh's arguments
+    # shellcheck disable=SC2016  # `$0` and `$1` are the inner `sh`'s arguments
     while [ -n "$rest" ]; do
         line=${rest%%"$nl"*}; rest=${rest#*"$nl"}
         printf '%s\0%s\0' "$i" "$store/${line#* }.gpg"; i=$((i + 1))
@@ -263,7 +267,7 @@ decrypt_parallel() {
             }'
 }
 
-# values STAMP: one line per pair of $pairs, "1<value>" or "0" where gpg failed. Answered from the cache when it has
+# values STAMP: one line per pair of `$pairs`, `1<value>` or `0` where gpg failed. Answered from the cache when it has
 # STAMP and is fresh; written to it when every entry was read.
 values() {
     cache=''
@@ -287,14 +291,15 @@ values() {
     printf '%s\n' "$out"
 }
 
-# statements LOAD SOURCE: the statements that undo the last load (when there was one) and, with LOAD=1, those that
-# load $pairs, whose values come on stdin as values() prints them; each name remembers the value it had before. In the
-# syntax of $syntax: sh (bash, zsh) or fish.
+# statements LOAD SOURCE: the statements that undo the last load (when there was one) and, with `LOAD=1`, those that
+# load `$pairs`, whose values come on stdin as `values` prints them; each name remembers the value it had before. In the
+# syntax of `$syntax`: `sh` (bash, zsh) or `fish`.
 statements() {
     _PASS_ENV_ARG_PAIRS=$pairs _PASS_ENV_ARG_FILE=$2 _PASS_ENV_ARG_STAMP=${stamp-} _PASS_ENV_ARG_NOW=$(date +%s) \
         LC_ALL=C awk -v want_load="$1" -v fish="$([ "$syntax" = fish ] && echo 1 || echo 0)" '
         # q: s quoted for the shell, in single quotes. sh, bash and zsh: a quote inside is closed, escaped and
-        # reopened (split, not gsub, whose backslashes differ between awks). fish: backslash and quote get a backslash.
+        # reopened (`split`, not `gsub`, whose backslashes differ between awks). fish: backslash and quote get a
+        # backslash.
         function q(s,    n, part, i, c, out) {
             if (fish) {
                 out = ""
@@ -352,7 +357,7 @@ statements() {
                 print setx(n, substr(v, 2))
                 loaded = loaded (loaded == "" ? "" : " ") n
             }
-            # A partial stamp never equals a stamp: once retry_seconds have passed, the next check tries again.
+            # A partial stamp never equals a stamp: once `retry_seconds` have passed, the next check tries again.
             print setx("_PASS_ENV_NAMES", loaded)
             print setx("_PASS_ENV_STAMP", (failed ? "partial:" now ":" : "") stamp)
         }'
@@ -472,7 +477,7 @@ cmd_status() {
 }
 
 # version_of: this program's version: the one written into it, or, in a git checkout, what `git describe` says, or
-# "unknown". No leading "v".
+# `unknown`. No leading `v`.
 version_of() {
     v=$PASS_ENV_VERSION
     # shellcheck disable=SC2016  # the placeholder is literal
@@ -493,8 +498,8 @@ self_dir() {
     cd "${p%/*}" && pwd -P
 }
 
-# share_dir: the directory of this installation's hooks: share/pass-env next to bin/, or, when started through a
-# launcher that hides the program's path (pixi global), $CONDA_PREFIX/share/pass-env. Status 1 when there is none.
+# share_dir: the directory of this installation's hooks: `share/pass-env` next to `bin/`, or, when started through a
+# launcher that hides the program's path (`pixi global`), `$CONDA_PREFIX/share/pass-env`. Status 1 when there is none.
 share_dir() {
     for d in "$(self_dir)/../share/pass-env" "${CONDA_PREFIX:+$CONDA_PREFIX/share/pass-env}"; do
         if [ -n "$d" ] && [ -f "$d/hook.bash" ]; then (cd "$d" && pwd -P); return 0; fi
@@ -518,9 +523,9 @@ cmd_hook() {
 init_begin='# >>> pass-env init >>>'
 init_end='# <<< pass-env init <<<'
 
-# rc_file SHELL: the startup file `init` writes for SHELL. bash on macOS: ~/.bash_profile, since terminals there open
-# login shells, which do not read ~/.bashrc. zsh: ~/.zshenv, which every zsh reads, scripts and agents included. fish:
-# a file of its own in conf.d, which every fish reads.
+# rc_file SHELL: the startup file `init` writes for SHELL. bash on macOS: `~/.bash_profile`, since terminals there open
+# login shells, which do not read `~/.bashrc`. zsh: `~/.zshenv`, which every zsh reads, scripts and agents included.
+# fish: a file of its own in `conf.d`, which every fish reads.
 rc_file() {
     case $1 in
         bash) if [ "$(uname -s)" = Darwin ]; then echo "$HOME/.bash_profile"; else echo "$HOME/.bashrc"; fi ;;
@@ -541,7 +546,7 @@ init_block() {
     printf '%s\n' "$init_end"
 }
 
-# without_block FILE: FILE's contents without the block, and without the blank line init put before it. A begin line
+# without_block FILE: FILE's contents without the block, and without the blank line `init` put before it. A begin line
 # with no end line after it before the next begin line is not a block: it and what follows stay.
 without_block() {
     awk -v b="$init_begin" -v e="$init_end" '
@@ -610,7 +615,7 @@ cmd_init() {
             if [ ! -f "$f" ] || ! grep -qxF "$init_begin" "$f"; then continue; fi
             if [ "$dry" = 1 ]; then tell "would remove the pass-env block from $f"; continue; fi
             rest=$(without_block "$f")
-            # nothing left: the file was init's own, unless it is a link into the user's own files
+            # nothing left: the file was `init`'s own, unless it is a link into the user's own files
             if [ -z "$(printf '%s' "$rest" | tr -d ' \t\n')" ] && { [ "$sh" = fish ] || [ ! -L "$f" ]; }; then
                 rm -f "$f"; tell "removed $f"
             else
