@@ -45,25 +45,25 @@ nl='
 
 usage() {
     cat <<'EOF'
-pass-env: gives a project the secrets its .env.pass names, from the pass store.
+pass-env: gives a project the secrets its `.env.pass` names, from the pass store.
 
   pass-env export [sh|fish]
       Print the statements that bring this shell's environment up to date for the current directory, for a POSIX
       shell (bash, zsh) or for fish. The shell hooks evaluate them; see `pass-env hook`.
   pass-env run [-f FILE] [NAME=ENTRY ...] [--] COMMAND [ARG ...]
       Run COMMAND with secrets in its environment: those NAME=ENTRY name and those FILE maps, or, with neither,
-      those of the nearest .env.pass. Nothing runs when a mapping cannot be satisfied.
+      those of the nearest `.env.pass`. Nothing runs when a mapping cannot be satisfied.
   pass-env get ENTRY
       Print an entry's first line, for tools that run a command to get a credential.
   pass-env status
-      Show which .env.pass applies here, what it maps, and what the shell has loaded. Prints no value.
+      Show which `.env.pass` applies here, what it maps, and what the shell has loaded. Prints no value.
   pass-env hook bash|zsh|fish [--path]
-      Print the line that loads the hook, for ~/.bashrc, ~/.zshenv or ~/.config/fish/conf.d/pass-env.fish:
+      Print the line that loads the hook, for `~/.bashrc`, `~/.zshenv` or `~/.config/fish/conf.d/pass-env.fish`:
           eval "$(pass-env hook zsh)"        pass-env hook fish | source
-      With --path, the hook file's path instead, for BASH_ENV.
+      With `--path`, the hook file's path instead, for `BASH_ENV`.
   pass-env init [bash] [zsh] [fish] [--dry-run]
       Load the hooks from the shells' startup files (all three that are installed, or those named): a block
-      between "# >>> pass-env init >>>" and "# <<< pass-env init <<<". Checks that gpg and pass are installed.
+      between `# >>> pass-env init >>>` and `# <<< pass-env init <<<`. Checks that gpg and pass are installed.
   pass-env init --undo [bash] [zsh] [fish] [--dry-run]
       Remove those blocks.
   pass-env git-credential ENTRY get
@@ -171,22 +171,22 @@ read_mapping() {
         }')
     while read -r tag n e; do
         case $tag in
-            BAD) say "$src: skipped a line that is not NAME=ENTRY ($n)"; skipped=$((skipped + 1)); continue ;;
+            BAD) say "$src: skipped a line that is not \`NAME=ENTRY\` (\`$n\`)"; skipped=$((skipped + 1)); continue ;;
             OK) ;;
             *) continue ;;
         esac
         if why=$(refused "$n"); then
-            say "$src: $n may not be set from a secret ($why), skipped"; skipped=$((skipped + 1)); continue
+            say "$src: \`$n\` may not be set from a secret ($why), skipped"; skipped=$((skipped + 1)); continue
         fi
         if ! valid_entry "$e"; then
-            say "$src: $n: $e is not an entry name inside the store, skipped"; skipped=$((skipped + 1)); continue
+            say "$src: \`$n\`: \`$e\` is not an entry name inside the store, skipped"; skipped=$((skipped + 1)); continue
         fi
         case $seen in
-            *" $n "*) say "$src: $n is mapped more than once; the first line applies"; skipped=$((skipped + 1))
+            *" $n "*) say "$src: \`$n\` is mapped more than once; the first line applies"; skipped=$((skipped + 1))
                       continue ;;
         esac
         if [ ! -f "$store/$e.gpg" ]; then
-            say "$src: $n: no entry $e in $store, skipped"; skipped=$((skipped + 1)); continue
+            say "$src: \`$n\`: no entry \`$e\` in \`$store\`, skipped"; skipped=$((skipped + 1)); continue
         fi
         pairs=$pairs$n' '$e$nl seen="$seen$n "
     done <<EOF
@@ -347,7 +347,7 @@ statements() {
                 k++
                 split(pair[i], ne, " "); n = ne[1]; e = ne[2]; v = value[k]
                 if (substr(v, 1, 1) != "1") {
-                    print "[pass-env] " file ": " n ": cannot decrypt " e ", skipped" | "cat 1>&2"
+                    print "[pass-env] `" file "`: `" n "`: cannot decrypt `" e "`, skipped" | "cat 1>&2"
                     failed = 1
                     continue
                 }
@@ -373,12 +373,12 @@ cmd_export() {
         return 0
     fi
     if [ ! -r "$file" ]; then
-        say "$file: cannot read it"
+        say "\`$file\`: cannot read it"
         [ -z "${_PASS_ENV_STAMP-}" ] || statements 0 '' </dev/null
         return 0
     fi
     # shellcheck disable=SC2094  # the first argument only labels the messages
-    read_mapping "$file" <"$file"
+    read_mapping "\`$file\`" <"$file"
     stamp=$(stamp_of "$file")
     [ "$stamp" = "${_PASS_ENV_STAMP-}" ] && return 0
     case ${_PASS_ENV_STAMP-} in
@@ -397,9 +397,9 @@ cmd_run() {
     file='' inline=''
     while [ $# -gt 0 ]; do
         case $1 in
-            -f) [ $# -ge 2 ] || die "run: -f needs a file"; file=$2; shift 2 ;;
+            -f) [ $# -ge 2 ] || die "run: \`-f\` needs a file"; file=$2; shift 2 ;;
             --) shift; break ;;
-            -*) die "run: unknown option $1" ;;
+            -*) die "run: unknown option \`$1\`" ;;
             *=*) inline=$inline$1$nl; shift ;;
             *) break ;;
         esac
@@ -407,14 +407,14 @@ cmd_run() {
     [ $# -gt 0 ] || { usage >&2; exit 2; }
     text='' src=''
     if [ -n "$file" ]; then
-        if [ ! -f "$file" ] || [ ! -r "$file" ]; then die "run: cannot read $file"; fi
-        text=$(cat "$file")$nl src=$file
+        if [ ! -f "$file" ] || [ ! -r "$file" ]; then die "run: cannot read \`$file\`"; fi
+        text=$(cat "$file")$nl src="\`$file\`"
     fi
     if [ -n "$inline" ]; then text=$text$inline src="${src:+$src and }the command line"; fi
     if [ -z "$text" ]; then
-        file=$(find_file) || die "run: no .env.pass here or above it, and no NAME=ENTRY given"
-        [ -r "$file" ] || die "run: cannot read $file"
-        text=$(cat "$file") src=$file
+        file=$(find_file) || die "run: no \`.env.pass\` here or above it, and no \`NAME=ENTRY\` given"
+        [ -r "$file" ] || die "run: cannot read \`$file\`"
+        text=$(cat "$file") src="\`$file\`"
     fi
     read_mapping "$src" <<EOF
 $text
@@ -430,7 +430,7 @@ EOF
         v=${vrest%%"$nl"*}; vrest=${vrest#*"$nl"}
         case $v in
             1*) export "${line%% *}=${v#1}" ;;
-            *) say "run: cannot decrypt ${line#* }"; failed=1 ;;
+            *) say "run: cannot decrypt \`${line#* }\`"; failed=1 ;;
         esac
     done
     unset vals vrest v
@@ -440,9 +440,9 @@ EOF
 
 cmd_get() {
     [ $# -eq 1 ] || { usage >&2; exit 2; }
-    valid_entry "$1" || die "get: not an entry name inside the store: $1"
-    [ -f "$store/$1.gpg" ] || die "get: no entry $1 in $store"
-    out=$(gpg --batch --quiet --decrypt "$store/$1.gpg") || die "get: cannot decrypt $1"
+    valid_entry "$1" || die "get: not an entry name inside the store: \`$1\`"
+    [ -f "$store/$1.gpg" ] || die "get: no entry \`$1\` in \`$store\`"
+    out=$(gpg --batch --quiet --decrypt "$store/$1.gpg") || die "get: cannot decrypt \`$1\`"
     printf '%s' "${out%%"$nl"*}"
 }
 
@@ -453,7 +453,7 @@ cmd_status() {
         echo "applies here: $file"
         if [ -r "$file" ]; then
             # shellcheck disable=SC2094  # the first argument only labels the messages
-            read_mapping "$file" <"$file"
+            read_mapping "\`$file\`" <"$file"
             rest=$pairs
             while [ -n "$rest" ]; do
                 line=${rest%%"$nl"*}; rest=${rest#*"$nl"}
@@ -464,7 +464,7 @@ cmd_status() {
             echo "  (cannot read it)"
         fi
     else
-        echo "applies here: no .env.pass here or above it"
+        echo "applies here: no \`.env.pass\` here or above it"
     fi
     d=${PWD-}
     while below_root "$d"; do
@@ -509,14 +509,14 @@ share_dir() {
 
 cmd_hook() {
     [ $# -ge 1 ] || { usage >&2; exit 2; }
-    case $1 in bash | zsh | fish) ;; *) die "hook: bash, zsh or fish, not $1" ;; esac
-    dir=$(share_dir) || die "hook: no share/pass-env next to this program"
+    case $1 in bash | zsh | fish) ;; *) die "hook: \`bash\`, \`zsh\` or \`fish\`, not \`$1\`" ;; esac
+    dir=$(share_dir) || die "hook: no \`share/pass-env\` next to this program"
     hook=$dir/hook.$1
     case ${2-} in
         --path) printf '%s\n' "$hook" ;;
         '') if [ "$1" = fish ]; then printf 'source %s\n' "$(quote "$hook")"
             else printf '. %s\n' "$(quote "$hook")"; fi ;;
-        *) die "hook: unknown option $2" ;;
+        *) die "hook: unknown option \`$2\`" ;;
     esac
 }
 
@@ -537,7 +537,7 @@ rc_file() {
 # init_block SHELL HOOK: the block `init` writes, loading HOOK when it is there (so that a removed installation leaves
 # no error behind).
 init_block() {
-    printf '%s\n' "$init_begin" "# Written by 'pass-env init'; 'pass-env init --undo' removes this block."
+    printf '%s\n' "$init_begin" "# Written by \`pass-env init\`; \`pass-env init --undo\` removes this block."
     if [ "$1" = fish ]; then
         printf 'test -r %s; and source %s\n' "$(quote "$2")" "$(quote "$2")"
     else
@@ -613,13 +613,13 @@ cmd_init() {
         for sh in ${shells:-bash zsh fish}; do
             f=$(rc_file "$sh")
             if [ ! -f "$f" ] || ! grep -qxF "$init_begin" "$f"; then continue; fi
-            if [ "$dry" = 1 ]; then tell "would remove the pass-env block from $f"; continue; fi
+            if [ "$dry" = 1 ]; then tell "would remove the pass-env block from \`$f\`"; continue; fi
             rest=$(without_block "$f")
             # nothing left: the file was `init`'s own, unless it is a link into the user's own files
             if [ -z "$(printf '%s' "$rest" | tr -d ' \t\n')" ] && { [ "$sh" = fish ] || [ ! -L "$f" ]; }; then
-                rm -f "$f"; tell "removed $f"
+                rm -f "$f"; tell "removed \`$f\`"
             else
-                printf '%s\n' "$rest" >"$f"; tell "removed the pass-env block from $f"
+                printf '%s\n' "$rest" >"$f"; tell "removed the pass-env block from \`$f\`"
             fi
         done
         return 0
@@ -629,12 +629,12 @@ cmd_init() {
     command -v gpg >/dev/null 2>&1 || missing="$missing gpg"
     command -v pass >/dev/null 2>&1 || missing="$missing pass"
     if [ -n "$missing" ]; then
-        say "init: not installed:$missing. Install them first, then run pass-env init again:"
+        say "init: not installed:$missing. Install them first, then run \`pass-env init\` again:"
         # shellcheck disable=SC2086  # one argument per missing tool
         say "init:   $(install_hint $missing)"
         exit 1
     fi
-    dir=$(share_dir) || die "init: no share/pass-env next to this program"
+    dir=$(share_dir) || die "init: no \`share/pass-env\` next to this program"
     if [ -z "$shells" ]; then
         for sh in bash zsh fish; do command -v "$sh" >/dev/null 2>&1 && shells="$shells $sh"; done
     fi
@@ -650,20 +650,20 @@ cmd_init() {
             new=$block
             [ -z "$old" ] || new=$old$nl$nl$block
         fi
-        if [ -f "$f" ] && [ "$(cat "$f")" = "$new" ]; then tell "$f: already set up"; continue; fi
+        if [ -f "$f" ] && [ "$(cat "$f")" = "$new" ]; then tell "\`$f\`: already set up"; continue; fi
         if [ "$dry" = 1 ]; then
-            tell "would write the pass-env block into $f:"; printf '%s\n' "$block"; continue
+            tell "would write the pass-env block into \`$f\`:"; printf '%s\n' "$block"; continue
         fi
         mkdir -p "${f%/*}"
         printf '%s\n' "$new" >"$f"                # in place: a symbolic link stays one
-        tell "set up $sh in $f"; changed=1
+        tell "set up $sh in \`$f\`"; changed=1
         [ "$sh" != bash ] || bash_set=1
     done
     [ "$dry" = 0 ] && [ "$changed" = 1 ] || return 0
-    [ -f "$store/.gpg-id" ] || say "init: no pass store at $store yet; make one with: pass init <GPG-KEY-ID>"
+    [ -f "$store/.gpg-id" ] || say "init: no pass store at \`$store\` yet; make one with: \`pass init <GPG-KEY-ID>\`"
     tell "open a new shell to start using it"
     [ "$bash_set" = 1 ] || return 0
-    tell "for tools that run non-interactive bash (Claude Code, for one), set BASH_ENV to $dir/hook.bash"
+    tell "for tools that run non-interactive bash (Claude Code, for one), set \`BASH_ENV\` to \`$dir/hook.bash\`"
 }
 
 cmd_git_credential() {

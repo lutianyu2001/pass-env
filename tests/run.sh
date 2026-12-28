@@ -30,9 +30,9 @@ trap cleanup EXIT INT TERM
 failures=0
 ok() { echo "ok    $1"; }
 bad() { echo "FAIL  $1"; [ $# -lt 2 ] || printf '      %s\n' "$2"; failures=$((failures + 1)); }
-expect() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "got [$3], want [$2]"; fi; }
-contains() { case $3 in *"$2"*) ok "$1" ;; *) bad "$1" "[$3] lacks [$2]" ;; esac; }
-lacks() { case $3 in *"$2"*) bad "$1" "[$3] has [$2]" ;; *) ok "$1" ;; esac; }
+expect() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "got \`$3\`, want \`$2\`"; fi; }
+contains() { case $3 in *"$2"*) ok "$1" ;; *) bad "$1" "\`$3\` lacks \`$2\`" ;; esac; }
+lacks() { case $3 in *"$2"*) bad "$1" "\`$3\` has \`$2\`" ;; *) ok "$1" ;; esac; }
 # clean: a command with only the environment a fresh shell would have, plus the test's store and key. `SHLVL` is kept:
 # without it, bash run with a socket as stdin (as some tools give it) takes itself for a command from `rshd` and skips
 # `BASH_ENV`.
@@ -85,7 +85,7 @@ fishc() { clean XDG_CONFIG_HOME="$T/fishconf" "$FISH" "$@"; }
 # --- bash must read `BASH_ENV` at all, or every check that relies on it fails for a reason outside pass-env
 echo 'echo probe-read' >"$T/probe"
 probe=$(clean BASH_ENV="$T/probe" bash -c true 2>&1)
-expect "bash reads BASH_ENV here (if not, the BASH_ENV checks below say nothing about pass-env)" "probe-read" "$probe"
+expect "bash reads \`BASH_ENV\` here (if not, the \`BASH_ENV\` checks below say nothing about pass-env)" "probe-read" "$probe"
 if [ "$probe" != probe-read ]; then
     echo "      bash: $(command -v bash), flags inside: $(clean bash -c 'echo "$-"'), stdin: $([ -S /dev/stdin ] && echo socket || echo "not a socket")"
     grep -E '^(Uid|Gid|NoNewPrivs|Seccomp):' /proc/self/status 2>/dev/null | sed 's/^/      /'
@@ -100,13 +100,13 @@ for xdg in no yes; do
     x=''; [ $xdg = yes ] && x="XDG_RUNTIME_DIR=$RUN"
     cd "$T/A"
     # shellcheck disable=SC2086  # `$x` is one assignment or nothing
-    expect "bash hook walk (XDG_RUNTIME_DIR: $xdg)" "$WANT" "$(clean $x X=orig BASH_ENV="$HB" bash -c "$WALK" 2>/dev/null)"
+    expect "bash hook walk (\`XDG_RUNTIME_DIR\`: $xdg)" "$WANT" "$(clean $x X=orig BASH_ENV="$HB" bash -c "$WALK" 2>/dev/null)"
     if [ -n "$ZSH" ]; then
         # shellcheck disable=SC2086
-        expect "zsh hook walk (XDG_RUNTIME_DIR: $xdg)" "$WANT" \
+        expect "zsh hook walk (\`XDG_RUNTIME_DIR\`: $xdg)" "$WANT" \
             "$(clean $x X=orig ZDOTDIR="$T/zdot" "$ZSH" -c "$WALK" 2>/dev/null)"
     else
-        echo "SKIP  zsh hook walk (XDG_RUNTIME_DIR: $xdg): no zsh"
+        echo "SKIP  zsh hook walk (\`XDG_RUNTIME_DIR\`: $xdg): no zsh"
     fi
 done
 if [ -n "$FISH" ]; then
@@ -116,7 +116,7 @@ printf "%s|" "$X"; set -q _PASS_ENV_NAMES; and echo set; or echo u'
         x=''; [ $xdg = yes ] && x="XDG_RUNTIME_DIR=$RUN"
         cd "$T/A"
         # shellcheck disable=SC2086  # `$x` is one assignment or nothing
-        expect "fish hook walk (XDG_RUNTIME_DIR: $xdg)" "one|three|one|$SPECIAL|orig|u" \
+        expect "fish hook walk (\`XDG_RUNTIME_DIR\`: $xdg)" "one|three|one|$SPECIAL|orig|u" \
             "$(clean $x X=orig XDG_CONFIG_HOME="$T/fishconf" "$FISH" -c "$FWALK" 2>/dev/null)"
     done
 else
@@ -132,53 +132,53 @@ expect "bash: values with backslashes and quotes" "$BS1|$BS2" \
 
 cd "$T/B"
 msgs=$(clean BASH_ENV="$HB" bash -c true 2>&1)
-contains "refuses PATH" "PATH may not be set from a secret (a shell, a loader or a common tool acts on it)" "$msgs"
-contains "refuses lower case" "lower may not be set from a secret (names are upper case)" "$msgs"
-contains "refuses TMOUT" "TMOUT may not be set" "$msgs"
-contains "refuses ANTHROPIC_API_KEY" "ANTHROPIC_API_KEY may not be set from a secret (it would make every Claude Code" "$msgs"
-contains "reports a line that is not a mapping" "not NAME=ENTRY (Z)" "$msgs"
-contains "reports a missing entry" "W: no entry k/nope" "$msgs"
-expect "every message starts with [pass-env]" "" "$(printf '%s\n' "$msgs" | grep -v '^\[pass-env\] ')"
-contains "reports an entry it cannot decrypt" "V: cannot decrypt k/broken" "$msgs"
-contains "reports a line naming a path outside the store" "not NAME=ENTRY (U)" "$msgs"
+contains "refuses \`PATH\`" "\`PATH\` may not be set from a secret (a shell, a loader or a common tool acts on it)" "$msgs"
+contains "refuses lower case" "\`lower\` may not be set from a secret (names are upper case)" "$msgs"
+contains "refuses \`TMOUT\`" "\`TMOUT\` may not be set" "$msgs"
+contains "refuses \`ANTHROPIC_API_KEY\`" "\`ANTHROPIC_API_KEY\` may not be set from a secret (it would make every Claude Code" "$msgs"
+contains "reports a line that is not a mapping" "not \`NAME=ENTRY\` (\`Z\`)" "$msgs"
+contains "reports a missing entry" "\`W\`: no entry \`k/nope\`" "$msgs"
+expect "every message starts with \`[pass-env]\`" "" "$(printf '%s\n' "$msgs" | grep -v '^\[pass-env\] ')"
+contains "reports an entry it cannot decrypt" "\`V\`: cannot decrypt \`k/broken\`" "$msgs"
+contains "reports a line naming a path outside the store" "not \`NAME=ENTRY\` (\`U\`)" "$msgs"
 lacks "prints no value" "$SPECIAL" "$msgs"
 
 cd "$T/none"
-expect "bash with set -euo pipefail" "one|unset" \
+expect "bash with \`set -euo pipefail\`" "one|unset" \
     "$(clean BASH_ENV="$HB" bash -c 'set -euo pipefail; cd ../A; printf "%s|" "$X"; cd ../C; echo "${X-unset}"')"
-[ -z "$ZSH" ] || expect "zsh with err_exit and no_unset" "one|unset" \
+[ -z "$ZSH" ] || expect "zsh with \`err_exit\` and \`no_unset\`" "one|unset" \
     "$(clean ZDOTDIR="$T/zdot" "$ZSH" -c 'setopt err_exit no_unset; cd ../A; printf "%s|" "$X"; cd ../C; echo "${X-unset}"')"
 expect "a program the command starts inherits the variables, not the hook" "one|builtin" \
     "$(cd "$T/A" && clean BASH_ENV="$HB" bash -c 'bash -c "printf \"%s|\" \"\$X\"; type -t cd"')"
 
 # --- xtrace never shows a value
 cd "$T/xt"
-lacks "bash -x prints no value" "SECRET-XTRACE" "$(clean BASH_ENV="$HB" bash -x -c 'test -n "${S:+x}"' 2>&1)"
-lacks "set -x then cd prints no value" "SECRET-XTRACE" \
+lacks "\`bash -x\` prints no value" "SECRET-XTRACE" "$(clean BASH_ENV="$HB" bash -x -c 'test -n "${S:+x}"' 2>&1)"
+lacks "\`set -x\` then \`cd\` prints no value" "SECRET-XTRACE" \
     "$(cd "$T/none" && clean BASH_ENV="$HB" bash -c 'set -x; cd ../xt; test -n "${S:+x}"' 2>&1)"
-expect "xtrace is back on after the hook" "on" \
+expect "\`xtrace\` is back on after the hook" "on" \
     "$(cd "$T/none" && clean BASH_ENV="$HB" bash -c 'set -x; cd ../xt; case $- in *x*) echo on ;; esac' 2>/dev/null)"
-[ -z "$ZSH" ] || lacks "zsh -x prints no value" "SECRET-XTRACE" \
+[ -z "$ZSH" ] || lacks "\`zsh -x\` prints no value" "SECRET-XTRACE" \
     "$(clean ZDOTDIR="$T/zdot" "$ZSH" -x -c 'test -n "${S:+x}"' 2>&1)"
-[ -z "$FISH" ] || lacks "fish_trace prints no value" "SECRET-XTRACE" \
+[ -z "$FISH" ] || lacks "\`fish_trace\` prints no value" "SECRET-XTRACE" \
     "$(cd "$T/none" && fishc -c 'set -g fish_trace 1; cd ../xt; set -q S' 2>&1)"
-[ -z "$FISH" ] || expect "fish_trace is still on after the hook" "1" \
+[ -z "$FISH" ] || expect "\`fish_trace\` is still on after the hook" "1" \
     "$(cd "$T/none" && fishc -c 'set -g fish_trace 1; cd ../xt; set -g fish_trace; echo 1' 2>/dev/null)"
 
 # --- names a shell sets itself are refused, and a script with err_exit goes on
 cd "$T/none"
-[ -z "$ZSH" ] || expect "zsh err_exit survives a .env.pass naming EUID" "reached one" \
+[ -z "$ZSH" ] || expect "zsh \`err_exit\` survives a \`.env.pass\` naming \`EUID\`" "reached one" \
     "$(clean ZDOTDIR="$T/zdot" "$ZSH" -c 'setopt err_exit; cd ../uid; echo "reached $X"' 2>/dev/null)"
-expect "bash survives a .env.pass naming EUID" "reached one" \
+expect "bash survives a \`.env.pass\` naming \`EUID\`" "reached one" \
     "$(clean BASH_ENV="$HB" bash -c 'set -e; cd ../uid; echo "reached $X"' 2>/dev/null)"
-contains "refuses ARGV0 and TTYIDLE (zsh)" "TTYIDLE may not be set" \
+contains "refuses \`ARGV0\` and \`TTYIDLE\` (zsh)" "\`TTYIDLE\` may not be set" \
     "$(cd "$T/zspecial" && clean BASH_ENV="$HB" bash -c 'echo "ARGV0=${ARGV0-unset}"' 2>&1)"
-[ -z "$ZSH" ] || expect "zsh with ARGV0 and TTYIDLE in .env.pass still loads the rest" "one" \
+[ -z "$ZSH" ] || expect "zsh with \`ARGV0\` and \`TTYIDLE\` in \`.env.pass\` still loads the rest" "one" \
     "$(clean ZDOTDIR="$T/zdot" "$ZSH" -c 'setopt err_exit; cd ../zspecial; echo "$X"' 2>/dev/null)"
 
 # --- no terminal control from `.env.pass` reaches stderr
 esc=$(printf '\033')
-lacks "escape sequences in .env.pass are not echoed" "$esc" "$(cd "$T/esc" && clean BASH_ENV="$HB" bash -c true 2>&1)"
+lacks "escape sequences in \`.env.pass\` are not echoed" "$esc" "$(cd "$T/esc" && clean BASH_ENV="$HB" bash -c true 2>&1)"
 escdir="$T/x$(printf '\033]0;pwned\007')"
 mkdir -p "$escdir" && printf 'Z\n' >"$escdir/.env.pass"
 lacks "escape sequences in a directory name are not echoed" "$esc" \
@@ -200,33 +200,33 @@ gone() { mkdir -p "$T/gone/dir" && cd "$T/gone/dir" && rmdir "$T/gone/dir"; }   
 RELATIVE='PWD=.; _pass_env_hook; echo "went on X=${X-unset}"'
 expect "bash starts in a deleted directory" "started" \
     "$(gone; within 10 clean BASH_ENV="$HB" bash -c 'echo started')"
-expect "bash: a \$PWD without a slash ends the search" "went on X=unset" \
+expect "bash: a \`\$PWD\` without a slash ends the search" "went on X=unset" \
     "$(cd "$T/none" && within 10 clean BASH_ENV="$HB" bash -c "$RELATIVE")"
 if [ -n "$ZSH" ]; then
     expect "zsh starts in a deleted directory" "started" \
         "$(gone; within 10 clean ZDOTDIR="$T/zdot" "$ZSH" -c 'echo started')"
-    expect "zsh: a \$PWD without a slash ends the search" "went on X=unset" \
+    expect "zsh: a \`\$PWD\` without a slash ends the search" "went on X=unset" \
         "$(cd "$T/none" && within 10 clean ZDOTDIR="$T/zdot" "$ZSH" -c "$RELATIVE")"
 fi
 if [ -n "$FISH" ]; then
     expect "fish starts in a deleted directory" "started" \
         "$(gone; within 10 clean XDG_CONFIG_HOME="$T/fishconf" "$FISH" -c 'echo started')"
 fi
-expect "export in a deleted directory" "status 0" "$(gone; within 10 clean sh -c '"$1" export; echo "status $?"' - "$P")"
-contains "status in a deleted directory" "applies here: no .env.pass" "$(gone; within 10 clean "$P" status)"
+expect "\`export\` in a deleted directory" "status 0" "$(gone; within 10 clean sh -c '"$1" export; echo "status $?"' - "$P")"
+contains "\`status\` in a deleted directory" "applies here: no \`.env.pass\`" "$(gone; within 10 clean "$P" status)"
 
 # --- a name mapped twice
 cd "$T/dup"
 expect "a name mapped twice keeps its first line" "one" "$(clean BASH_ENV="$HB" bash -c 'echo "$X"' 2>/dev/null)"
-contains "a name mapped twice is reported" "X is mapped more than once" "$(clean BASH_ENV="$HB" bash -c true 2>&1)"
-contains "run refuses a name mapped twice" "nothing ran" "$(clean "$P" run sh -c 'echo RAN' 2>&1)"
+contains "a name mapped twice is reported" "\`X\` is mapped more than once" "$(clean BASH_ENV="$HB" bash -c true 2>&1)"
+contains "\`run\` refuses a name mapped twice" "nothing ran" "$(clean "$P" run sh -c 'echo RAN' 2>&1)"
 
 # --- an unreadable `.env.pass`
 if [ "$(id -u)" != 0 ]; then
     chmod 000 "$T/unread/.env.pass"
     out=$(cd "$T/unread" && clean BASH_ENV="$HB" bash -c 'echo "went on X=${X-unset}"' 2>&1)
-    contains "an unreadable .env.pass is reported" "cannot read it" "$out"
-    contains "an unreadable .env.pass loads nothing and stops nothing" "went on X=unset" "$out"
+    contains "an unreadable \`.env.pass\` is reported" "cannot read it" "$out"
+    contains "an unreadable \`.env.pass\` loads nothing and stops nothing" "went on X=unset" "$out"
     chmod 644 "$T/unread/.env.pass"
 fi
 
@@ -234,18 +234,18 @@ cd "$T"
 expect "interactive bash: before each prompt" "one|unset" "$(clean bash --norc -ic ". '$HB'
 cd A; eval \"\$PROMPT_COMMAND\"; printf '%s|' \"\$X\"; cd ../none; eval \"\$PROMPT_COMMAND\"; echo \"\${X-unset}\"" \
     2>/dev/null | tail -n 1)"
-expect "interactive bash: a command after cd on the same line has the new values" "one" \
+expect "interactive bash: a command after \`cd\` on the same line has the new values" "one" \
     "$(clean bash --norc -ic ". '$HB'; cd A && echo \"\$X\"" 2>/dev/null | tail -n 1)"
-expect "interactive bash: the prompt hook keeps \$?" "status=1" \
+expect "interactive bash: the prompt hook keeps \`\$?\`" "status=1" \
     "$(clean bash --norc -ic "show() { echo status=\$?; }; PROMPT_COMMAND=show; . '$HB'; false; eval \"\$PROMPT_COMMAND\"" \
     2>/dev/null | tail -n 1)"
-[ -z "$ZSH" ] || expect "interactive zsh: chpwd, and precmd after an edit" "one|three|unset" \
+[ -z "$ZSH" ] || expect "interactive zsh: \`chpwd\`, and \`precmd\` after an edit" "one|three|unset" \
     "$(clean ZDOTDIR="$T/zdot" "$ZSH" -ic 'cd A; printf "%s|" "$X"; cp .env.pass ../A.bak
 printf "X=k/three\n" > .env.pass; for f in $precmd_functions; do $f; done; printf "%s|" "$X"; cp ../A.bak .env.pass
 cd ../none; echo "${X-unset}"' 2>/dev/null | tail -n 1)"
 
 # The `fish_prompt` handler is called directly: emitting `fish_prompt` also runs fish's own handlers, which print.
-[ -z "$FISH" ] || expect "fish: PWD event, and the fish_prompt handler after an edit" "one|three|unset" \
+[ -z "$FISH" ] || expect "fish: \`PWD\` event, and the \`fish_prompt\` handler after an edit" "one|three|unset" \
     "$(cd "$T" && fishc -c 'cd A; printf "%s|" "$X"; cp .env.pass ../A.bak; printf "X=k/three\n" > .env.pass
 _pass_env_prompt; printf "%s|" "$X"; cp ../A.bak .env.pass; cd ../none; set -q X; and echo $X; or echo unset' \
     2>/dev/null)"
@@ -261,7 +261,7 @@ chmod +x "$T/fakegpg/gpg"
 for wait in default 0; do
     : >"$T/fail"
     extra=''
-    if [ $wait = 0 ]; then want="unset|one" what="is tried again at the next prompt with PASS_ENV_RETRY_SECONDS=0"
+    if [ $wait = 0 ]; then want="unset|one" what="is tried again at the next prompt with \`PASS_ENV_RETRY_SECONDS=0\`"
         extra=PASS_ENV_RETRY_SECONDS=0
     else want="unset|unset" what="is not tried again within the minute"; fi
     # shellcheck disable=SC2086  # `$extra` is one assignment or nothing
@@ -328,29 +328,29 @@ done
 
 # --- `run`
 cd "$T"
-expect "run with NAME=ENTRY" "$SPECIAL" "$(clean "$P" run S=k/two -- sh -c 'printf "%s" "$S"')"
-expect "run with -f" "one three" "$(clean "$P" run -f A/.env.pass sh -c 'echo "$X $Y"')"
-expect "run with the nearest .env.pass" "one" "$(cd A/sub && clean "$P" run sh -c 'echo "$X"')"
+expect "\`run\` with \`NAME=ENTRY\`" "$SPECIAL" "$(clean "$P" run S=k/two -- sh -c 'printf "%s" "$S"')"
+expect "\`run\` with \`-f\`" "one three" "$(clean "$P" run -f A/.env.pass sh -c 'echo "$X $Y"')"
+expect "\`run\` with the nearest \`.env.pass\`" "one" "$(cd A/sub && clean "$P" run sh -c 'echo "$X"')"
 out=$(clean "$P" run W=k/nope sh -c 'echo RAN' 2>&1); st=$?
-contains "run refuses a missing entry and runs nothing" "nothing ran" "$out"
-lacks "run did not run the command" "RAN" "$out"
-expect "run's exit status when it refuses" "1" "$st"
+contains "\`run\` refuses a missing entry and runs nothing" "nothing ran" "$out"
+lacks "\`run\` did not run the command" "RAN" "$out"
+expect "\`run\`'s exit status when it refuses" "1" "$st"
 out=$(cd "$T/none" && clean "$P" run sh -c 'echo RAN' 2>&1)
-contains "run with no mapping at all" "no .env.pass here or above it" "$out"
-expect "run passes the command's exit status" "7" "$(clean "$P" run X=k/one sh -c 'exit 7'; echo $?)"
+contains "\`run\` with no mapping at all" "no \`.env.pass\` here or above it" "$out"
+expect "\`run\` passes the command's exit status" "7" "$(clean "$P" run X=k/one sh -c 'exit 7'; echo $?)"
 
 # --- `get`, `git-credential`, `status`, `hook`
-expect "get prints the first line" "three" "$(clean "$P" get k/three)"
-contains "get refuses a path out of the store" "not an entry name" "$(clean "$P" get ../x 2>&1)"
-contains "get reports a missing entry" "no entry k/nope" "$(clean "$P" get k/nope 2>&1)"
-expect "git-credential answers get" "password=three" \
+expect "\`get\` prints the first line" "three" "$(clean "$P" get k/three)"
+contains "\`get\` refuses a path out of the store" "not an entry name" "$(clean "$P" get ../x 2>&1)"
+contains "\`get\` reports a missing entry" "no entry \`k/nope\`" "$(clean "$P" get k/nope 2>&1)"
+expect "\`git-credential\` answers \`get\`" "password=three" \
     "$(printf 'protocol=https\nhost=example.org\n\n' | clean "$P" git-credential k/three get)"
-expect "git-credential ignores store" "" "$(printf 'password=x\n\n' | clean "$P" git-credential k/three store)"
+expect "\`git-credential\` ignores \`store\`" "" "$(printf 'password=x\n\n' | clean "$P" git-credential k/three store)"
 st=$(cd "$T/A/sub" && clean "$P" status)
-contains "status names the file" "applies here: $T/A/.env.pass" "$st"
-contains "status lists the mapping" "Y = k/three" "$st"
-lacks "status prints no value" "one" "$(printf '%s' "$st" | grep -v 'k/one')"
-expect "hook --path" "$repo/share/pass-env/hook.bash" "$(clean "$P" hook bash --path)"
+contains "\`status\` names the file" "applies here: $T/A/.env.pass" "$st"
+contains "\`status\` lists the mapping" "Y = k/three" "$st"
+lacks "\`status\` prints no value" "one" "$(printf '%s' "$st" | grep -v 'k/one')"
+expect "\`hook --path\`" "$repo/share/pass-env/hook.bash" "$(clean "$P" hook bash --path)"
 [ -z "$FISH" ] || expect "the fish hook line works when sourced" "one" \
     "$(cd "$T/A" && clean "$FISH" -c "'$P' hook fish | source; echo \$X" 2>/dev/null)"
 expect "the hook line works when evaluated" "one" \
@@ -367,31 +367,31 @@ home() { env -i HOME="$H" PATH="$T/fakebin:$PATH" SHLVL=1 GNUPGHOME="$GNUPGHOME"
 # without pass on `PATH` (only what `init` needs before it checks)
 for c in sh awk uname dirname cat sed tr grep gpg; do ln -sf "$(command -v $c)" "$T/minbin/$c"; done
 out=$(env -i HOME="$H" PATH="$T/minbin" SHLVL=1 sh "$P" init bash 2>&1); st=$?
-contains "init refuses when pass is not installed" "not installed: pass" "$out"
-expect "init without pass changes nothing" "1 same" "$st $(cmp -s "$H/.rcorig" "$BRC" && echo same)"
+contains "\`init\` refuses when pass is not installed" "not installed: pass" "$out"
+expect "\`init\` without pass changes nothing" "1 same" "$st $(cmp -s "$H/.rcorig" "$BRC" && echo same)"
 home "$P" init bash zsh fish --dry-run >/dev/null
-expect "init --dry-run changes nothing" "same no no" \
+expect "\`init --dry-run\` changes nothing" "same no no" \
     "$(cmp -s "$H/.rcorig" "$BRC" && echo same) $([ -e "$H/.zshenv" ] && echo yes || echo no) $([ -e "$H/.config/fish/conf.d/pass-env.fish" ] && echo yes || echo no)"
 home "$P" init bash zsh fish >/dev/null
-expect "init writes one block per startup file" "1 1 1" \
+expect "\`init\` writes one block per startup file" "1 1 1" \
     "$(grep -c '^# >>> pass-env init >>>$' "$BRC") $(grep -c '^# >>> pass-env init >>>$' "$H/.zshenv") $(grep -c '^# >>> pass-env init >>>$' "$H/.config/fish/conf.d/pass-env.fish")"
-contains "init keeps what the file had" 'alias ll="ls -l"' "$(cat "$BRC")"
+contains "\`init\` keeps what the file had" 'alias ll="ls -l"' "$(cat "$BRC")"
 before=$(cksum <"$BRC")
-expect "init a second time changes nothing, and says so" "[pass-env] $BRC: already set up" "$(home "$P" init bash)"
-expect "a second init leaves the file as it was" "$before" "$(cksum <"$BRC")"
+expect "\`init\` a second time changes nothing, and says so" "[pass-env] \`$BRC\`: already set up" "$(home "$P" init bash)"
+expect "a second \`init\` leaves the file as it was" "$before" "$(cksum <"$BRC")"
 # shellcheck disable=SC2086  # `$BLOGIN` is `-l` or nothing
-expect "after init, a new bash has the project's keys" "one" \
+expect "after \`init\`, a new bash has the project's keys" "one" \
     "$(cd "$T/A" && home bash $BLOGIN -ic 'eval "$PROMPT_COMMAND"; echo "$X"' 2>/dev/null | tail -n 1)"
-[ -z "$ZSH" ] || expect "after init, a new zsh has the project's keys" "one" \
+[ -z "$ZSH" ] || expect "after \`init\`, a new zsh has the project's keys" "one" \
     "$(cd "$T/A" && home "$ZSH" -c 'echo "$X"' 2>/dev/null)"
-[ -z "$FISH" ] || expect "after init, a new fish has the project's keys" "one" \
+[ -z "$FISH" ] || expect "after \`init\`, a new fish has the project's keys" "one" \
     "$(cd "$T/A" && home "$FISH" -c 'echo $X' 2>/dev/null)"
 # a block moved by the user stays where it is; a begin line without an end line loses nothing
 awk -v b='# >>> pass-env init >>>' -v e='# <<< pass-env init <<<' '
     $0 == b { skip = 1 } skip { blk = blk $0 "\n"; if ($0 == e) skip = 0; next } { body = body $0 "\n" }
     END { printf "%s", blk; printf "%s", body; print "# last line" }' "$BRC" >"$T/moved" && cp "$T/moved" "$BRC"
 home "$P" init bash >/dev/null
-expect "init replaces a block where it stands" "1 # last line" \
+expect "\`init\` replaces a block where it stands" "1 # last line" \
     "$(grep -nxF '# >>> pass-env init >>>' "$BRC" | cut -d: -f1) $(tail -n 1 "$BRC")"
 printf '# >>> pass-env init >>>\nexport KEEP=1\n' >"$T/broken"
 before=$(cat "$T/broken")
@@ -401,13 +401,13 @@ expect "a begin line without an end line keeps what follows it" "$before" \
 printf '%s\n' '# my own line' 'alias ll="ls -l"' >"$BRC"
 home "$P" init bash >/dev/null
 home "$P" init --undo >/dev/null
-expect "init --undo gives the startup file back as it was" "same" "$(cmp -s "$H/.rcorig" "$BRC" && echo same)"
-expect "init --undo removes the files that held only its block" "no no" \
+expect "\`init --undo\` gives the startup file back as it was" "same" "$(cmp -s "$H/.rcorig" "$BRC" && echo same)"
+expect "\`init --undo\` removes the files that held only its block" "no no" \
     "$([ -e "$H/.zshenv" ] && echo yes || echo no) $([ -e "$H/.config/fish/conf.d/pass-env.fish" ] && echo yes || echo no)"
 : >"$T/linked.zshenv" && ln -s "$T/linked.zshenv" "$H/.zshenv"
-lacks "init without bash does not speak of BASH_ENV" "BASH_ENV" "$(home "$P" init zsh)"
+lacks "\`init\` without bash does not speak of \`BASH_ENV\`" "BASH_ENV" "$(home "$P" init zsh)"
 home "$P" init --undo zsh >/dev/null
-expect "init --undo keeps a startup file that is a symbolic link" "link" "$([ -L "$H/.zshenv" ] && echo link || echo gone)"
+expect "\`init --undo\` keeps a startup file that is a symbolic link" "link" "$([ -L "$H/.zshenv" ] && echo link || echo gone)"
 rm -f "$H/.zshenv"
 
 # --- the version: `git describe` in a checkout, written by `git archive` into a release archive, and by `install.sh`
@@ -417,16 +417,16 @@ if command -v git >/dev/null 2>&1; then
     cp -R "$repo/bin" "$repo/share" "$repo/install.sh" "$repo/.gitattributes" "$V/"
     g() { git -C "$V" -c user.name=test -c user.email=test@invalid -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
     g init -q && g add -A && g commit -qm one && g tag v9.8.7
-    expect "version in a checkout, from git describe" "pass-env 9.8.7" "$(clean "$V/bin/pass-env" version)"
+    expect "version in a checkout, from \`git describe\`" "pass-env 9.8.7" "$(clean "$V/bin/pass-env" version)"
     g archive v9.8.7 | tar -x -C "$T/varch"
-    expect "version in a release archive, written by git archive" "pass-env 9.8.7" \
+    expect "version in a release archive, written by \`git archive\`" "pass-env 9.8.7" \
         "$(clean "$T/varch/bin/pass-env" version)"
     "$V/install.sh" --prefix "$T/vpfx1" >/dev/null
-    expect "install.sh from a checkout writes its version" "pass-env 9.8.7" "$(clean "$T/vpfx1/bin/pass-env" version)"
+    expect "\`install.sh\` from a checkout writes its version" "pass-env 9.8.7" "$(clean "$T/vpfx1/bin/pass-env" version)"
     "$T/varch/install.sh" --prefix "$T/vpfx2" >/dev/null
-    expect "install.sh from an archive keeps its version" "pass-env 9.8.7" "$(clean "$T/vpfx2/bin/pass-env" version)"
+    expect "\`install.sh\` from an archive keeps its version" "pass-env 9.8.7" "$(clean "$T/vpfx2/bin/pass-env" version)"
     PASS_ENV_VERSION=1.2.3 "$T/varch/install.sh" --prefix "$T/vpfx3" >/dev/null
-    expect "PASS_ENV_VERSION decides the installed version" "pass-env 1.2.3" "$(clean "$T/vpfx3/bin/pass-env" version)"
+    expect "\`PASS_ENV_VERSION\` decides the installed version" "pass-env 1.2.3" "$(clean "$T/vpfx3/bin/pass-env" version)"
     g commit -q --allow-empty -m two
     contains "a commit after the tag shows in the version" "pass-env 9.8.7-1-g" "$(clean "$V/bin/pass-env" version)"
 else
