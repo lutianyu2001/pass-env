@@ -2,6 +2,7 @@
 # package, publishes it to the prefix.dev channel by trusted publishing (no stored token), then creates the GitHub
 # release with the package attached, and checks GitHub's own source archive of the tag. By hand, the same commands:
 # `git archive`, `pixi exec rattler-build build`, `rattler-build upload prefix`, `gh release create`.
+# What is marked Per project is this project's own; pass-env's values stand as the example.
 name: Release
 
 on:
@@ -12,7 +13,9 @@ permissions:
   contents: read
 
 env:
-  CHANNEL: tianyulu/main                  # Per project: the prefix.dev channel, as its canonical reference
+  # Per project: the prefix.dev channel as `upload` takes it, `<owner>/<channel>`: neither the address of its page
+  # (https://prefix.dev/channels/...) nor the URL pixi installs from (https://prefix.dev/<owner>/<channel>).
+  CHANNEL: tianyulu/main
   RATTLER_BUILD: rattler-build==0.80.0
 
 jobs:
@@ -52,6 +55,7 @@ jobs:
         with:
           fetch-depth: 0                  # `git archive` fills the version from `git describe`, which needs the tags
           persist-credentials: false
+      # Per project: the program whose version line `git archive` fills in (`export-subst`), and what it prints.
       - name: The tag's source archive reports the tag's version
         env:
           TAG: ${{ github.ref_name }}
@@ -64,6 +68,7 @@ jobs:
         with:
           pixi-version: v0.79.0
           run-install: false
+      # Per project: the variable the recipe reads the version from, the recipe, and the package's name.
       - name: Build the conda package
         env:
           TAG: ${{ github.ref_name }}
@@ -100,6 +105,7 @@ jobs:
         with:
           pixi-version: v0.79.0
           run-install: false
+      # Per project: the package's name. No token: rattler-build asks GitHub for the OIDC token by itself.
       - name: Upload to prefix.dev
         run: pixi exec -s "$RATTLER_BUILD" rattler-build upload prefix --channel "$CHANNEL" dist/pass-env-*.conda
 
@@ -116,6 +122,7 @@ jobs:
         with:
           name: dist
           path: dist
+      # Per project: the package's name.
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -129,6 +136,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Per project: as in `build`'s first step.
       - name: GitHub's source archive of the tag reports the tag's version
         env:
           TAG: ${{ github.ref_name }}
