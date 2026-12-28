@@ -16,12 +16,13 @@ env:
   RATTLER_BUILD: rattler-build==0.80.0
 
 jobs:
-  # Whether the tag is a pre-release. A conda version cannot hold a "-", and the tag's version is the
+  # Whether the tag is a pre-release. A conda version cannot hold a `-`, and the tag's version is the
   # package's, so here a pre-release's tag is written without one: v1.2.0rc1, the label (a, b, rc,
   # alpha, beta, pre, preview or dev) straight after the number, with or without a number of its
   # own. The form other projects use (v1.2.0-rc.1) counts as a pre-release too, so that it never
-  # reaches the channel, and build then refuses it. A pre-release is built as a release is and gets a GitHub pre-release with its files,
-  # to download and try: it goes to no registry or package repository, and starts no other workflow.
+  # reaches the channel, and `build` then refuses it. A pre-release is built as a release is and gets a GitHub
+  # pre-release with its files, to download and try: it goes to no registry or package repository, and starts no other
+  # workflow.
   kind:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -49,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0                  # git archive fills the version from git describe, which needs the tags
+          fetch-depth: 0                  # `git archive` fills the version from `git describe`, which needs the tags
           persist-credentials: false
       - name: The tag's source archive reports the tag's version
         env:
@@ -58,7 +59,7 @@ jobs:
           mkdir "$RUNNER_TEMP/archive"
           git archive "$TAG" | tar -x -C "$RUNNER_TEMP/archive"
           got=$("$RUNNER_TEMP/archive/bin/pass-env" version)
-          if [ "$got" != "pass-env ${TAG#v}" ]; then echo "::error::the archive says '$got', not 'pass-env ${TAG#v}'"; exit 1; fi
+          if [ "$got" != "pass-env ${TAG#v}" ]; then echo "::error::the archive says \"$got\", not \"pass-env ${TAG#v}\""; exit 1; fi
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.79.0
@@ -68,7 +69,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           case "$TAG" in
-            *-*) echo "::error::a conda version cannot hold a '-': tag a pre-release as v1.2.0rc1, not $TAG"; exit 1 ;;
+            *-*) echo "::error::a conda version cannot hold a \`-\`: tag a pre-release as \`v1.2.0rc1\`, not \`$TAG\`"; exit 1 ;;
           esac
           PASS_ENV_VERSION=${TAG#v} pixi exec -s "$RATTLER_BUILD" rattler-build build \
             --recipe packaging/conda/recipe.yaml --output-dir "$RUNNER_TEMP/out"
@@ -135,4 +136,4 @@ jobs:
         run: |
           curl -fsSL "https://github.com/$REPO/archive/refs/tags/$TAG.tar.gz" | tar -xz -C "$RUNNER_TEMP"
           got=$("$RUNNER_TEMP/${REPO#*/}-${TAG#v}/bin/pass-env" version)
-          if [ "$got" != "pass-env ${TAG#v}" ]; then echo "::error::GitHub's archive says '$got', not 'pass-env ${TAG#v}'"; exit 1; fi
+          if [ "$got" != "pass-env ${TAG#v}" ]; then echo "::error::GitHub's archive says \"$got\", not \"pass-env ${TAG#v}\""; exit 1; fi
