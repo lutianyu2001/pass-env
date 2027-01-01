@@ -1,15 +1,15 @@
-# pass-env for bash: keeps the variables a directory's `.env.pass` names in the environment (see `bin/pass-env`).
+# pass-env for bash: keeps the variables a directory's .env.pass names in the environment (see bin/pass-env).
 #
 #   ~/.bashrc    . '<PREFIX>/share/pass-env/hook.bash'      (or: eval "$(pass-env hook bash)")
 #                interactive shells: checked before each prompt, and after each `cd`, `pushd` and `popd` unless the user
 #                already has a function or alias of that name
-#   BASH_ENV     the path `pass-env hook bash --path` prints (Claude Code: `settings.json` `env`): non-interactive bash,
+#   BASH_ENV     the path `pass-env hook bash --path` prints (Claude Code: settings.json `env`): non-interactive bash,
 #                such as each command an agent runs, checks at its start and after each `cd`, `pushd` and `popd` in it.
 #                Programs the command starts inherit the variables, not the hook.
 #
-# Where no `.env.pass` is found and none was loaded, the check runs no program. The check keeps `$?` as it was, and
+# Where no .env.pass is found and none was loaded, the check runs no program. The check keeps `$?` as it was, and
 # turns off `xtrace` and `verbose` while it runs, so that `set -x` never prints a value. In a directory that has been
-# deleted, `$PWD` may not start with `/`: no `.env.pass` applies there.
+# deleted, `$PWD` may not start with `/`: no .env.pass applies there.
 
 _PASS_ENV_CMD=${BASH_SOURCE[0]%/*}/../../bin/pass-env
 [[ -x $_PASS_ENV_CMD ]] || _PASS_ENV_CMD=$(command -v pass-env) || _PASS_ENV_CMD=pass-env

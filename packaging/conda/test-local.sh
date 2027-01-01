@@ -17,7 +17,7 @@ PIXI=$(command -v pixi || echo "$HOME/.pixi/bin/pixi")
 failures=0
 ok() { echo "ok    $1"; }
 bad() { echo "FAIL  $1"; [ $# -lt 2 ] || printf '      %s\n' "$2"; failures=$((failures + 1)); }
-expect() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "got \`$3\`, want \`$2\`"; fi; }
+expect() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "got \"$3\", want \"$2\""; fi; }
 
 build() {   # build VERSION: the package into `$T/channel`
     PASS_ENV_VERSION=$1 "$PIXI" exec -s "${RATTLER_BUILD:-rattler-build}" rattler-build build \
