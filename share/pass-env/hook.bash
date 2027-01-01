@@ -9,7 +9,7 @@
 #
 # Where no .env.pass is found and none was loaded, the check runs no program. The check keeps `$?` as it was, and
 # turns off `xtrace` and `verbose` while it runs, so that `set -x` never prints a value. In a directory that has been
-# deleted, `$PWD` may not start with `/`: no .env.pass applies there.
+# deleted, `$PWD` may not start with '/': no .env.pass applies there.
 
 _PASS_ENV_CMD=${BASH_SOURCE[0]%/*}/../../bin/pass-env
 [[ -x $_PASS_ENV_CMD ]] || _PASS_ENV_CMD=$(command -v pass-env) || _PASS_ENV_CMD=pass-env

@@ -7,7 +7,7 @@
 #   prompt.
 #
 # Where no .env.pass is found and none was loaded, the check runs no program. `fish_trace` is off while it runs, so
-# that tracing never prints a value. In a directory that has been deleted, `$PWD` may not start with `/`: no .env.pass
+# that tracing never prints a value. In a directory that has been deleted, `$PWD` may not start with '/': no .env.pass
 # applies there. Written for fish 3.0 and later (no `path`, which came in 3.5).
 
 set -g _pass_env_cmd (string replace -r '/[^/]*$' '' -- (status current-filename))/../../bin/pass-env

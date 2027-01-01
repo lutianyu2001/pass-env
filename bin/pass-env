@@ -72,7 +72,7 @@ pass-env: gives a project the secrets its .env.pass names, from the pass store.
 EOF
 }
 
-# say MESSAGE: to stderr, with anything that could drive the terminal (from a path, say) replaced by "?".
+# say MESSAGE: to stderr, with anything that could drive the terminal (from a path, say) replaced by '?'.
 # Every message starts with "[pass-env] ", so that it is recognised among the output of other programs (a prompt, a
 # setup script, an agent's command). say: a warning or an error, on standard error; tell: what a command did, on
 # standard output.
@@ -126,7 +126,7 @@ mine() {
 }
 
 # below_root PATH: whether PATH is an absolute path other than /. The searches upward go on while it is: in a
-# directory that has been deleted, `$PWD` may be unset or not start with `/`, and cutting it at its last `/` never
+# directory that has been deleted, `$PWD` may be unset or not start with '/', and cutting it at its last '/' never
 # shortens it.
 below_root() { case $1 in /?*) ;; *) return 1 ;; esac; }
 
